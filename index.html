@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>초등 한자 마스터 - 쉽고 신나는 한자 교실</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (효과음 생성용 - 렌더링 차단 방지를 위해 defer 적용) -->
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+        body {
+            font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(160deg, #f8fafc 0%, #eef2ff 45%, #fffbeb 100%);
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-tap-highlight-color: transparent;
+        }
+        @media (min-width: 768px) {
+            body {
+                height: 100vh;
+                height: 100dvh;
+                overflow: hidden;
+            }
+        }
+        .font-title {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+        }
+        .font-hanja {
+            font-family: 'Noto Serif KR', serif;
+        }
+
+        /* 3D 카드 뒤집기 */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* 입체 버튼 */
+        .btn-3d {
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.14);
+        }
+
+        /* 안전한 애니메이션 (모바일 웹뷰에서 투명 상태로 멈추지 않도록 opacity: 1 유지) */
+        @keyframes popIn {
+            0% { transform: scale(0.96); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-pop {
+            animation: popIn 0.22s ease-out;
+        }
+        .animate-shake {
+            animation: shake 0.38s ease-in-out;
+        }
+
+        /* 폭죽 파티클 */
+        .confetti-piece {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            z-index: 100;
+            border-radius: 3px;
+            animation: fall 1.3s ease-out forwards;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(230px) rotate(520deg) scale(0.5); opacity: 0; }
+        }
+
+        /* 쓰기 연습 캔버스 터치 스크롤 방지 */
+        #writingCanvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        /* 얇고 깔끔한 내부 스크롤바 */
+        .thin-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+    <!-- ==================== 상단 네비게이션 바 (슬림형) ==================== -->
+    <header class="sticky top-0 shrink-0 z-40 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-sm">
+        <div class="max-w-5xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+            <!-- 로고 -->
+            <button onclick="navigate('home')" class="flex items-center gap-2 text-left group">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center text-lg font-hanja font-bold shadow-sm group-hover:scale-105 transition">
+                    漢
+                </div>
+                <div>
+                    <div class="font-title text-lg text-indigo-950 leading-none">초등 한자 마스터</div>
+                    <div class="text-[10px] text-slate-500 font-medium">8급 · 7급 70자</div>
+                </div>
+            </button>
+
+            <!-- 데스크톱 메뉴 -->
+            <nav class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
+                <button onclick="navigate('home')" id="nav-home" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition">🏠 홈</button>
+                <button onclick="navigate('dict')" id="nav-dict" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 transition">📖 한자 도감</button>
+                <button onclick="navigate('write')" id="nav-write" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 transition">✏️ 따라 쓰기</button>
+                <button onclick="navigate('card')" id="nav-card" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 transition">🃏 카드 공부</button>
+                <button onclick="navigate('quiz')" id="nav-quiz" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 transition">🎯 한자 퀴즈</button>
+            </nav>
+
+            <!-- 우측 소리 토글 -->
+            <button onclick="toggleSound()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1" aria-label="효과음 켜기 끄기">
+                <span id="soundIcon">🔊</span>
+                <span id="soundLabel" class="hidden sm:inline">소리 켜짐</span>
+            </button>
+        </div>
+
+        <!-- 모바일 메뉴 바 -->
+        <nav class="md:hidden grid grid-cols-5 gap-1 px-2 pb-1.5 bg-white/95 border-t border-slate-100 pt-1">
+            <button onclick="navigate('home')" id="mnav-home" class="mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight bg-indigo-50 text-indigo-600 transition">
+                <span class="text-sm">🏠</span><span>홈</span>
+            </button>
+            <button onclick="navigate('dict')" id="mnav-dict" class="mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight text-slate-500 transition">
+                <span class="text-sm">📖</span><span>도감</span>
+            </button>
+            <button onclick="navigate('write')" id="mnav-write" class="mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight text-slate-500 transition">
+                <span class="text-sm">✏️</span><span>쓰기</span>
+            </button>
+            <button onclick="navigate('card')" id="mnav-card" class="mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight text-slate-500 transition">
+                <span class="text-sm">🃏</span><span>카드</span>
+            </button>
+            <button onclick="navigate('quiz')" id="mnav-quiz" class="mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight text-slate-500 transition">
+                <span class="text-sm">🎯</span><span>퀴즈</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- ==================== 메인 콘텐츠 영역 (모바일 자연 스크롤 / PC 한 화면 맞춤) ==================== -->
+    <main class="max-w-5xl w-full mx-auto px-3 py-3 pb-8 md:py-2.5 md:pb-2.5 flex-1 md:min-h-0 md:overflow-y-auto thin-scroll flex flex-col">
+
+        <!-- ==================== 1. 홈 화면 (컴팩트 대시보드) ==================== -->
+        <section id="page-home" class="page-section flex flex-col gap-3 animate-pop md:my-auto">
+            <!-- 상단: 슬림 환영 배너 + 학습 현황 통합 -->
+            <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 rounded-2xl p-4 sm:p-5 text-white shadow-md">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="font-title text-2xl sm:text-3xl leading-tight">그림처럼 보고, 놀이처럼 배우는 한자!</h1>
+                        <p class="text-indigo-100 text-xs sm:text-sm mt-0.5">초등 8급 · 7급 핵심 한자 70자를 쉽고 재미있게 익혀요.</p>
+                    </div>
+                    <!-- 3가지 핵심 통계 (한 줄 요약) -->
+                    <div class="grid grid-cols-3 gap-2 shrink-0">
+                        <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2 text-center">
+                            <div class="text-[10px] text-indigo-100 font-bold">⭐ 외운 한자</div>
+                            <div class="font-title text-lg leading-tight"><span id="stat-mastered">0</span>/<span id="stat-total">70</span></div>
+                            <div class="w-full h-1 bg-white/25 rounded-full mt-1 overflow-hidden">
+                                <div id="stat-mastered-bar" class="h-full bg-emerald-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2 text-center">
+                            <div class="text-[10px] text-indigo-100 font-bold">🏆 최고 점수</div>
+                            <div class="font-title text-lg leading-tight"><span id="stat-best-score">0</span>점</div>
+                        </div>
+                        <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2 text-center">
+                            <div class="text-[10px] text-indigo-100 font-bold">🔥 퀴즈 도전</div>
+                            <div class="font-title text-lg leading-tight"><span id="stat-quiz-count">0</span>회</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중단: 오늘의 한자(좌) + 학습 메뉴 4개(우) -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                <!-- 오늘의 추천 한자 -->
+                <div class="md:col-span-5 bg-white rounded-2xl p-4 shadow-sm border border-indigo-100 flex flex-col justify-between text-center">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700">🌟 오늘의 추천 한자</span>
+                        <button onclick="pickRandomDailyHanja()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded-full transition">
+                            🔄 바꾸기
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-center gap-4 my-2">
+                        <div id="daily-char" class="font-hanja text-6xl sm:text-7xl font-black text-indigo-950 leading-none">山</div>
+                        <div class="text-left">
+                            <div id="daily-full" class="font-title text-2xl sm:text-3xl text-indigo-600">뫼 산</div>
+                            <p id="daily-tip" class="text-xs text-slate-600 mt-1 max-w-[180px]">
+                                산봉우리 세 개가 우뚝 솟은 모양이에요.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-1">
+                        <button onclick="practiceDailyHanja()" class="flex-1 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                            ✏️ 바로 써보기
+                        </button>
+                        <button onclick="openDailyDetail()" class="flex-1 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold transition">
+                            🔍 자세히 보기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4개 학습 메뉴 바로가기 -->
+                <div class="md:col-span-7 grid grid-cols-2 gap-2.5">
+                    <button onclick="navigate('dict')" class="bg-white hover:border-indigo-300 border-2 border-slate-100 rounded-2xl p-3.5 shadow-sm hover:shadow transition text-left flex items-center gap-3 group">
+                        <div class="text-3xl group-hover:scale-110 transition">📖</div>
+                        <div>
+                            <h3 class="font-title text-lg text-indigo-950 leading-tight">한자 도감</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">급수·주제별 검색 & 체크</p>
+                        </div>
+                    </button>
+                    <button onclick="navigate('write')" class="bg-white hover:border-emerald-300 border-2 border-slate-100 rounded-2xl p-3.5 shadow-sm hover:shadow transition text-left flex items-center gap-3 group">
+                        <div class="text-3xl group-hover:scale-110 transition">✏️</div>
+                        <div>
+                            <h3 class="font-title text-lg text-emerald-950 leading-tight">따라 쓰기</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">밑그림 위에 직접 쓰기</p>
+                        </div>
+                    </button>
+                    <button onclick="navigate('card')" class="bg-white hover:border-amber-300 border-2 border-slate-100 rounded-2xl p-3.5 shadow-sm hover:shadow transition text-left flex items-center gap-3 group">
+                        <div class="text-3xl group-hover:scale-110 transition">🃏</div>
+                        <div>
+                            <h3 class="font-title text-lg text-amber-950 leading-tight">카드 공부</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">3D 카드로 쏙쏙 암기</p>
+                        </div>
+                    </button>
+                    <button onclick="navigate('quiz')" class="bg-gradient-to-br from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-amber-950 rounded-2xl p-3.5 shadow-sm hover:shadow transition text-left flex items-center gap-3 group">
+                        <div class="text-3xl group-hover:scale-110 transition">🎯</div>
+                        <div>
+                            <h3 class="font-title text-lg leading-tight">한자 퀴즈</h3>
+                            <p class="text-[11px] text-amber-900 font-medium mt-0.5">훈·음 & 합체 퀴즈 도전!</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단: 초미니 암기 꿀팁 한 줄 바 -->
+            <div class="bg-white/80 rounded-2xl px-4 py-2.5 border border-indigo-50 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600">
+                <div><span class="font-bold text-indigo-700">💡 그림 상상:</span> 山·火·水를 그림처럼 떠올려요</div>
+                <div><span class="font-bold text-purple-700">🧩 글자 합체:</span> 日(해)+月(달)=明(밝을 명)</div>
+                <div><span class="font-bold text-amber-700">📚 생활 단어:</span> 교실·화산·생일과 연결해요</div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 한자 도감 화면 ==================== -->
+        <section id="page-dict" class="page-section hidden flex-col gap-2.5 md:h-full md:min-h-0 animate-pop">
+            <div class="shrink-0 bg-white rounded-2xl p-3 shadow-sm border border-slate-100 space-y-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="font-title text-lg text-indigo-950">📖 한자 도감</h2>
+                        <div id="dict-grades" class="flex flex-wrap gap-1"></div>
+                    </div>
+                    <!-- 검색창 -->
+                    <div class="relative w-full sm:w-56">
+                        <input id="dict-search" type="text" oninput="renderDict()" placeholder="한자, 뜻, 단어 검색..."
+                            class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-indigo-400 outline-none text-xs transition">
+                        <span class="absolute left-2.5 top-1.5 text-slate-400 text-xs">🔍</span>
+                    </div>
+                </div>
+                <!-- 카테고리 필터 -->
+                <div id="dict-categories" class="flex flex-wrap gap-1"></div>
+            </div>
+
+            <!-- 한자 카드 그리드 -->
+            <div id="dict-grid" class="md:flex-1 md:min-h-0 md:overflow-y-auto thin-scroll pr-1 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 content-start pb-2">
+                <!-- JS 동적 생성 -->
+            </div>
+        </section>
+
+        <!-- ==================== 3. 따라 쓰기 연습 화면 ==================== -->
+        <section id="page-write" class="page-section hidden md:h-full md:min-h-0 animate-pop">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 md:h-full items-center">
+                <!-- 좌측: 현재 한자 정보 및 선택 -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between">
+                        <span id="write-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">8급 · 숫자</span>
+                        <span id="write-counter" class="text-xs font-bold text-slate-400">1 / 70</span>
+                    </div>
+
+                    <div class="flex items-center gap-3 bg-slate-50 rounded-xl p-2.5">
+                        <div id="write-preview-char" class="font-hanja text-5xl font-black text-indigo-950 w-14 text-center">一</div>
+                        <div class="flex-1 min-w-0">
+                            <div id="write-full" class="font-title text-2xl text-indigo-600 leading-tight">한 일</div>
+                            <div id="write-words" class="text-[11px] font-bold text-slate-500 truncate mt-0.5">일등(一等), 통일(統一)</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50 rounded-xl px-3 py-2 text-xs text-amber-900">
+                        <span class="font-bold">💡 팁:</span> <span id="write-tip">손가락 하나를 옆으로 눕힌 모양이에요.</span>
+                    </div>
+
+                    <div class="flex gap-1.5">
+                        <button onclick="prevWriteHanja()" class="btn-3d flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-title text-sm text-slate-700">⬅️ 이전</button>
+                        <button onclick="toggleMastered(getWriteList()[writeIndex].char); updateWriteUI();" id="write-master-btn" class="btn-3d flex-1 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 font-title text-sm text-emerald-800">⭐ 외웠어요</button>
+                        <button onclick="nextWriteHanja()" class="btn-3d flex-1 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 font-title text-sm text-white">다음 ➡️</button>
+                    </div>
+
+                    <!-- 급수 선택 및 빠른 한자 선택 스크롤 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-bold text-slate-400">한자 고르기</span>
+                            <div id="write-grades" class="flex gap-1"></div>
+                        </div>
+                        <div id="write-quick-list" class="flex flex-wrap gap-1 max-h-24 lg:max-h-36 overflow-y-auto thin-scroll p-0.5">
+                            <!-- JS 동적 생성 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 우측: 캔버스 쓰기 판 -->
+                <div class="lg:col-span-7 bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-2.5">
+                    <div class="w-full max-w-[300px] flex items-center justify-between gap-2">
+                        <h3 class="font-title text-base text-slate-800">✏️ 직접 따라 써 보세요!</h3>
+                        <label class="flex items-center gap-1 text-[11px] font-bold text-slate-600 cursor-pointer select-none bg-slate-100 px-2.5 py-1 rounded-full">
+                            <input type="checkbox" id="guideToggle" checked onchange="redrawWritingGuide()" class="accent-indigo-600">
+                            <span>밑그림</span>
+                        </label>
+                    </div>
+
+                    <!-- 반응형 정사각형 캔버스 컨테이너 -->
+                    <div id="canvasContainer" class="relative w-full max-w-[240px] sm:max-w-[290px] aspect-square rounded-2xl border-4 border-indigo-200 bg-white overflow-hidden shadow-inner">
+                        <div id="canvasWatermark" class="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
+                            <div class="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-indigo-100"></div>
+                            <div class="absolute inset-y-0 left-1/2 border-l-2 border-dashed border-indigo-100"></div>
+                            <span id="watermarkChar" class="font-hanja text-[9.5rem] sm:text-[11.5rem] font-black text-slate-200/80 leading-none">一</span>
+                        </div>
+                        <canvas id="writingCanvas" class="relative z-10 w-full h-full block"></canvas>
+                    </div>
+
+                    <!-- 펜 도구 모음 -->
+                    <div class="w-full max-w-[300px] flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button onclick="setPenColor('#1e293b')" class="w-7 h-7 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-indigo-500 pen-color-btn" data-color="#1e293b" aria-label="검정펜"></button>
+                            <button onclick="setPenColor('#4f46e5')" class="w-7 h-7 rounded-full bg-indigo-600 ring-offset-2 pen-color-btn" data-color="#4f46e5" aria-label="파랑펜"></button>
+                            <button onclick="setPenColor('#e11d48')" class="w-7 h-7 rounded-full bg-rose-600 ring-offset-2 pen-color-btn" data-color="#e11d48" aria-label="빨강펜"></button>
+                            <button onclick="setPenColor('#059669')" class="w-7 h-7 rounded-full bg-emerald-600 ring-offset-2 pen-color-btn" data-color="#059669" aria-label="초록펜"></button>
+                        </div>
+                        <button onclick="clearCanvas()" class="btn-3d px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs">
+                            🧹 지우기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. 카드 공부 (플래시카드) 화면 ==================== -->
+        <section id="page-card" class="page-section hidden flex-col items-center justify-center gap-2.5 md:my-auto animate-pop">
+            <!-- 급수 및 카테고리 필터 -->
+            <div class="flex flex-wrap justify-center gap-1.5">
+                <div id="card-grades" class="flex flex-wrap justify-center gap-1"></div>
+                <div id="card-categories" class="flex flex-wrap justify-center gap-1"></div>
+            </div>
+
+            <!-- 상단 카운터 & 섞기 -->
+            <div class="w-full max-w-md flex items-center justify-between">
+                <span id="fc-counter" class="text-xs font-bold text-indigo-700 bg-indigo-100 px-3 py-1 rounded-full">1 / 70</span>
+                <button onclick="shuffleFlashcards()" class="text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-3 py-1 rounded-full transition">
+                    🔀 카드 섞기
+                </button>
+            </div>
+
+            <!-- 3D 플립 카드 -->
+            <div class="w-full max-w-md h-64 sm:h-72 perspective-1000 cursor-pointer select-none" onclick="flipCard()">
+                <div id="flashcardInner" class="relative w-full h-full transform-style-3d">
+                    <!-- 앞면 -->
+                    <div class="absolute inset-0 backface-hidden bg-white rounded-3xl shadow-lg border-4 border-indigo-100 flex flex-col items-center justify-between p-4">
+                        <div class="w-full flex items-center justify-between">
+                            <span id="fc-category-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600">8급 · 숫자</span>
+                            <span id="fc-master-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">학습 중</span>
+                        </div>
+                        <div id="fc-char" class="font-hanja text-8xl sm:text-[7.5rem] font-black text-slate-800 leading-none">一</div>
+                        <div class="text-xs text-slate-400 font-medium animate-pulse">👆 카드를 눌러 뜻과 꿀팁 보기</div>
+                    </div>
+
+                    <!-- 뒷면 -->
+                    <div class="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-3xl shadow-lg p-4 flex flex-col items-center justify-between text-center">
+                        <div class="w-full flex items-center justify-between">
+                            <span id="fc-back-char" class="font-hanja text-2xl font-bold bg-white/20 px-2.5 py-0.5 rounded-xl">一</span>
+                            <span id="fc-emoji" class="text-2xl">1️⃣</span>
+                        </div>
+                        <div>
+                            <div id="fc-full" class="font-title text-3xl sm:text-4xl mb-1">한 일</div>
+                            <p id="fc-tip" class="text-xs sm:text-sm bg-white/15 rounded-xl px-3 py-1.5 leading-snug">
+                                손가락 하나를 옆으로 눕힌 모양이에요.
+                            </p>
+                        </div>
+                        <div class="w-full bg-white/95 text-slate-800 rounded-xl p-2">
+                            <div class="text-[10px] font-bold text-indigo-500">💡 생활 속 단어</div>
+                            <div id="fc-words" class="text-xs sm:text-sm font-bold text-slate-700">일등(一等), 통일(統一)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 조작 버튼 -->
+            <div class="flex items-center justify-center gap-2.5 w-full max-w-md">
+                <button onclick="prevCard()" class="btn-3d flex-1 py-2.5 rounded-xl bg-white border-2 border-slate-200 hover:bg-slate-50 font-title text-base text-slate-700">⬅️ 이전</button>
+                <button onclick="toggleCurrentCardMastered()" id="fc-master-btn" class="btn-3d px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-title text-sm">⭐ 외웠어요</button>
+                <button onclick="nextCard()" class="btn-3d flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 font-title text-base text-white">다음 ➡️</button>
+            </div>
+        </section>
+
+        <!-- ==================== 5. 한자 퀴즈 화면 ==================== -->
+        <section id="page-quiz" class="page-section hidden flex-col items-center gap-2.5 md:my-auto animate-pop">
+            <!-- 퀴즈 서브 모드 + 필터 -->
+            <div class="w-full max-w-2xl flex flex-col gap-1.5">
+                <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl shadow-sm border border-slate-100">
+                    <button onclick="switchQuizSubMode('hanja')" id="qtab-hanja" class="py-1.5 rounded-lg font-title text-sm sm:text-base transition">🎯 훈·음 퀴즈</button>
+                    <button onclick="switchQuizSubMode('word')" id="qtab-word" class="py-1.5 rounded-lg font-title text-sm sm:text-base transition">🧩 단어·합체 퀴즈</button>
+                </div>
+                <div class="flex flex-wrap justify-center gap-1">
+                    <div id="quiz-grades" class="flex flex-wrap justify-center gap-1"></div>
+                    <div id="quiz-categories" class="flex flex-wrap justify-center gap-1"></div>
+                </div>
+            </div>
+
+            <!-- 진행 상태 바 -->
+            <div id="quiz-status-bar" class="w-full max-w-2xl bg-white rounded-xl px-3.5 py-2 shadow-sm border border-slate-100 space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-bold">
+                    <span id="quiz-progress-text" class="text-indigo-600">문제 1 / 10</span>
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-combo" class="hidden text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full text-[11px]">🔥 2연속!</span>
+                        <span id="quiz-score" class="text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">점수: 0점</span>
+                    </div>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-300" style="width: 10%"></div>
+                </div>
+            </div>
+
+            <!-- 퀴즈 문제 카드 -->
+            <div id="quiz-play-card" class="w-full max-w-2xl bg-white rounded-3xl shadow-md border-2 border-indigo-50 p-4 sm:p-5 flex flex-col items-center text-center">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="quiz-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600">훈·음 맞추기</span>
+                    <h3 id="quiz-question-title" class="text-sm sm:text-base font-bold text-slate-600">이 한자의 뜻과 음은 무엇일까요?</h3>
+                </div>
+
+                <!-- 문제 표시 영역 -->
+                <div id="quiz-visual-box" class="my-1.5 w-full flex items-center justify-center">
+                    <div class="font-hanja text-6xl sm:text-7xl font-black text-slate-800 select-none">山</div>
+                </div>
+
+                <!-- 힌트 영역 -->
+                <div id="quiz-hint-wrap" class="min-h-[24px] mb-1">
+                    <button id="quiz-hint-btn" onclick="showQuizHint()" class="text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 rounded-full transition">
+                        💡 힌트 보기
+                    </button>
+                    <span id="quiz-hint-text" class="hidden text-xs font-medium text-amber-800 bg-amber-50 px-3 py-0.5 rounded-full"></span>
+                </div>
+
+                <!-- 4지선다 보기 -->
+                <div id="quiz-options" class="grid grid-cols-2 gap-2 w-full mt-2"></div>
+
+                <!-- 피드백 배너 -->
+                <div id="quiz-feedback" class="hidden w-full mt-3 p-3 rounded-2xl text-left animate-pop">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div id="quiz-fb-title" class="font-title text-base sm:text-lg leading-tight">정답이에요!</div>
+                            <div id="quiz-fb-detail" class="text-xs leading-snug opacity-90 mt-0.5"></div>
+                        </div>
+                        <button onclick="nextQuizQuestion()" class="btn-3d shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-title text-sm">
+                            다음 ➡️
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 퀴즈 결과 카드 -->
+            <div id="quiz-result-card" class="hidden w-full max-w-2xl bg-white rounded-3xl shadow-lg border-2 border-indigo-100 p-5 sm:p-7 text-center flex-col items-center animate-pop">
+                <div id="res-emoji" class="text-5xl mb-1">🏆</div>
+                <h2 id="res-title" class="font-title text-2xl sm:text-3xl text-indigo-950 mb-0.5">참 잘했어요!</h2>
+                <p id="res-sub" class="text-xs sm:text-sm text-slate-500 mb-4">초등 한자 박사가 되어가고 있어요!</p>
+
+                <div class="grid grid-cols-2 gap-3 w-full max-w-xs mb-4">
+                    <div class="bg-indigo-50 rounded-2xl p-3">
+                        <div class="text-[11px] font-bold text-indigo-500">최종 점수</div>
+                        <div id="res-score" class="font-title text-2xl text-indigo-700">100점</div>
+                    </div>
+                    <div class="bg-emerald-50 rounded-2xl p-3">
+                        <div class="text-[11px] font-bold text-emerald-600">맞힌 개수</div>
+                        <div id="res-correct" class="font-title text-2xl text-emerald-700">10 / 10</div>
+                    </div>
+                </div>
+
+                <!-- 틀린 한자 목록 -->
+                <div id="res-wrong-box" class="hidden w-full max-w-md bg-rose-50 border border-rose-100 rounded-2xl p-3 mb-4 text-left max-h-28 overflow-y-auto thin-scroll">
+                    <div class="font-bold text-rose-700 text-xs mb-1.5">📌 다시 살펴볼 한자</div>
+                    <div id="res-wrong-list" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- 결과 액션 버튼 -->
+                <div class="flex flex-wrap justify-center gap-2 w-full max-w-md">
+                    <button onclick="copyQuizResult()" class="btn-3d flex-1 min-w-[120px] py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-title text-sm">
+                        📋 결과 복사
+                    </button>
+                    <button onclick="restartQuiz()" class="btn-3d flex-1 min-w-[120px] py-2.5 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-title text-sm">
+                        🔄 다시 풀기
+                    </button>
+                    <button id="res-retry-wrong-btn" onclick="retryWrongQuiz()" class="hidden btn-3d w-full py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-title text-sm">
+                        🔥 틀린 문제만 다시 도전
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== 한자 상세 보기 모달 ==================== -->
+    <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeDetailModal(event)">
+        <div class="bg-white rounded-[2rem] max-w-sm w-full p-6 shadow-2xl animate-pop text-center relative" onclick="event.stopPropagation()">
+            <button onclick="closeDetailModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+            <span id="modal-cat" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 text-indigo-600">자연</span>
+            <div class="flex items-center justify-center gap-3 my-3">
+                <span id="modal-char" class="font-hanja text-8xl font-black text-slate-800">山</span>
+                <span id="modal-emoji" class="text-4xl">⛰️</span>
+            </div>
+            <div id="modal-full" class="font-title text-3xl text-indigo-600 mb-3">뫼 산</div>
+            <div class="bg-amber-50 rounded-2xl p-3.5 text-sm text-amber-900 mb-3 text-left">
+                <div class="font-bold text-xs text-amber-600 mb-1">💡 기억 꿀팁</div>
+                <div id="modal-tip">산봉우리 세 개가 우뚝 솟은 모양이에요.</div>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-3.5 text-sm text-slate-700 mb-5 text-left">
+                <div class="font-bold text-xs text-indigo-500 mb-1">📚 생활 속 단어</div>
+                <div id="modal-words" class="font-bold">등산(登山), 백두산(白頭山)</div>
+            </div>
+            <div class="flex gap-2">
+                <button id="modal-master-btn" onclick="toggleModalMastered()" class="btn-3d flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-title text-base">
+                    ⭐ 외웠어요
+                </button>
+                <button onclick="goWriteFromModal()" class="btn-3d flex-1 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-title text-base">
+                    ✏️ 써보기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 토스트 알림 메시지 ==================== -->
+    <div id="toastBox" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-bold animate-pop">
+        메시지
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 초등 기초 8급(36자) + 7급(34자) 한자 데이터 (총 70자)
+        // ==========================================
+        const HANJA_DATA = [
+            // ---------- [8급] 숫자 (1~10) ----------
+            { char: '一', full: '한 일', grade: '8급', category: '숫자', emoji: '1️⃣', tip: '손가락 하나를 옆으로 눕힌 모양이에요.', words: '일등(一等), 통일(統一)' },
+            { char: '二', full: '두 이', grade: '8급', category: '숫자', emoji: '2️⃣', tip: '막대기 두 개를 나란히 놓은 모양이에요.', words: '이학년(二學年), 이등(二等)' },
+            { char: '三', full: '석 삼', grade: '8급', category: '숫자', emoji: '3️⃣', tip: '막대기 세 개를 차곡차곡 쌓아 올린 모양이에요.', words: '삼각형(三角形), 삼월(三月)' },
+            { char: '四', full: '넉 사', grade: '8급', category: '숫자', emoji: '4️⃣', tip: '네모난 창문 안에 선 두 개가 들어간 모양이에요.', words: '사계절(四季節), 사각형(四角形)' },
+            { char: '五', full: '다섯 오', grade: '8급', category: '숫자', emoji: '5️⃣', tip: '손가락 다섯 개가 얽힌 모습에서 변했어요.', words: '오각형(五角形), 오월(五月)' },
+            { char: '六', full: '여섯 육', grade: '8급', category: '숫자', emoji: '6️⃣', tip: '지붕 아래 다리가 양옆으로 벌어진 모양이에요.', words: '육학년(六學年), 육월(六月)' },
+            { char: '七', full: '일곱 칠', grade: '8급', category: '숫자', emoji: '7️⃣', tip: '숫자 7을 거꾸로 뒤집어 놓은 듯한 모양이에요.', words: '칠월(七月), 칠교놀이(七巧놀이)' },
+            { char: '八', full: '여덟 팔', grade: '8급', category: '숫자', emoji: '8️⃣', tip: '양쪽으로 쫙 갈라진 모양이에요.', words: '팔방(八方), 팔월(八月)' },
+            { char: '九', full: '아홉 구', grade: '8급', category: '숫자', emoji: '9️⃣', tip: '팔을 굽힌 모양을 본떠 만들었어요.', words: '구구단(九九段), 구월(九月)' },
+            { char: '十', full: '열 십', grade: '8급', category: '숫자', emoji: '🔟', tip: '가로선과 세로선이 딱 만난 십자가 모양이에요.', words: '십자(十字), 시월(十月)' },
+
+            // ---------- [8급] 자연과 요일 ----------
+            { char: '日', full: '날 일', grade: '8급', category: '자연', emoji: '☀️', tip: '둥근 태양의 모양을 본뜬 글자예요.', words: '일요일(日曜日), 생일(生日)' },
+            { char: '月', full: '달 월', grade: '8급', category: '자연', emoji: '🌙', tip: '밤하늘에 뜬 초승달의 모양이에요.', words: '월요일(月曜日), 세월(歲月)' },
+            { char: '火', full: '불 화', grade: '8급', category: '자연', emoji: '🔥', tip: '활활 타오르는 불꽃 모양을 본떴어요.', words: '화요일(火曜日), 화산(火山)' },
+            { char: '水', full: '물 수', grade: '8급', category: '자연', emoji: '💧', tip: '시냇물이 졸졸 흘러가는 모양이에요.', words: '수요일(水曜日), 수돗물(水道물)' },
+            { char: '木', full: '나무 목', grade: '8급', category: '자연', emoji: '🌳', tip: '줄기와 가지, 뿌리가 있는 나무 모양이에요.', words: '목요일(木曜日), 식목일(植木日)' },
+            { char: '金', full: '쇠 금', grade: '8급', category: '자연', emoji: '🪙', tip: '땅속에 묻힌 반짝이는 보물(금)을 덮은 모양이에요.', words: '금요일(金曜日), 황금(黃金)' },
+            { char: '土', full: '흙 토', grade: '8급', category: '자연', emoji: '🌱', tip: '땅 위로 새싹이 돋아난 모양이에요.', words: '토요일(土曜日), 국토(國土)' },
+            { char: '山', full: '뫼 산', grade: '8급', category: '자연', emoji: '⛰️', tip: '산봉우리 세 개가 우뚝 솟은 모양이에요.', words: '등산(登山), 백두산(白頭山)' },
+            { char: '川', full: '내 천', grade: '8급', category: '자연', emoji: '🏞️', tip: '강물이 세 줄기로 시원하게 흐르는 모양이에요.', words: '하천(河川), 산천(山川)' },
+
+            // ---------- [8급] 사람과 가족 ----------
+            { char: '人', full: '사람 인', grade: '8급', category: '가족', emoji: '🚶', tip: '사람이 두 발로 서서 걷는 옆모습이에요.', words: '인간(人間), 대인(大人)' },
+            { char: '大', full: '큰 대', grade: '8급', category: '가족', emoji: '🙆', tip: '사람이 팔과 다리를 크게 벌린 모양이에요.', words: '대문(大門), 대학교(大學校)' },
+            { char: '小', full: '작을 소', grade: '8급', category: '가족', emoji: '🤏', tip: '작은 모래알 세 개가 모인 모양이에요.', words: '소인(小人), 최소(最小)' },
+            { char: '父', full: '아버지 부', grade: '8급', category: '가족', emoji: '👨', tip: '손에 도구를 들고 가족을 위해 일하는 아버지 모습이에요.', words: '부모(父母), 조부(祖父)' },
+            { char: '母', full: '어머니 모', grade: '8급', category: '가족', emoji: '👩', tip: '아기를 따뜻하게 품에 안고 있는 어머니 모습이에요.', words: '부모(父母), 모교(母校)' },
+            { char: '兄', full: '형 형', grade: '8급', category: '가족', emoji: '👦', tip: '큰 입으로 동생을 잘 가르치고 이끄는 형이에요.', words: '형제(兄弟)' },
+            { char: '弟', full: '아우 제', grade: '8급', category: '가족', emoji: '🧒', tip: '형의 뒤를 차례대로 따르는 동생이에요.', words: '형제(兄弟), 제자(弟子)' },
+            { char: '子', full: '아들 자', grade: '8급', category: '가족', emoji: '👶', tip: '포대기에 싸여 팔을 벌린 귀여운 아기 모양이에요.', words: '남자(男子), 여자(女子)' },
+            { char: '女', full: '계집 녀', grade: '8급', category: '가족', emoji: '👧', tip: '단정하게 앉아 있는 사람의 모양을 본떴어요.', words: '소녀(少女), 여학생(女學生)' },
+
+            // ---------- [8급] 학교와 생활 ----------
+            { char: '學', full: '배울 학', grade: '8급', category: '학교', emoji: '📚', tip: '지붕 아래서 아이(子)가 열심히 공부하는 모습이에요.', words: '학교(學校), 학생(學生)' },
+            { char: '校', full: '학교 교', grade: '8급', category: '학교', emoji: '🏫', tip: '나무(木)로 튼튼하게 지은 배움의 공간이에요.', words: '학교(學校), 교실(教室)' },
+            { char: '先', full: '먼저 선', grade: '8급', category: '학교', emoji: '🏃', tip: '다른 사람보다 발을 먼저 내딛는 모습이에요.', words: '선생님(先生님), 선배(先輩)' },
+            { char: '生', full: '날 생', grade: '8급', category: '학교', emoji: '🌿', tip: '땅에서 새싹이 새로 돋아나는 모습이에요.', words: '학생(學生), 생일(生日)' },
+            { char: '門', full: '문 문', grade: '8급', category: '학교', emoji: '🚪', tip: '양쪽으로 여닫는 커다란 대문 모양이에요.', words: '대문(大門), 교문(校門)' },
+            { char: '室', full: '집 실', grade: '8급', category: '학교', emoji: '🏠', tip: '지붕 아래 사람들이 모여 지내는 방이에요.', words: '교실(教室), 과학실(科學室)' },
+            { char: '國', full: '나라 국', grade: '8급', category: '학교', emoji: '🇰🇷', tip: '성벽(囗)으로 둘러싸인 우리나라의 땅이에요.', words: '대한민국(大韓民國), 국어(國語)' },
+            { char: '韓', full: '나라 한', grade: '8급', category: '학교', emoji: '🚩', tip: '우리나라 대한민국을 뜻하는 한자예요.', words: '한국(韓國), 한글(韓글)' },
+
+            // ---------- [7급] 계절·시간·방향 ----------
+            { char: '春', full: '봄 춘', grade: '7급', category: '계절·방향', emoji: '🌸', tip: '따뜻한 해(日) 아래에서 새싹이 쑥쑥 올라오는 봄이에요.', words: '춘분(春分), 청춘(靑春)' },
+            { char: '夏', full: '여름 하', grade: '7급', category: '계절·방향', emoji: '🍉', tip: '햇볕이 쨍쨍해 얼굴과 팔다리를 드러낸 여름 모습이에요.', words: '하계(夏季), 초하(初夏)' },
+            { char: '秋', full: '가을 추', grade: '7급', category: '계절·방향', emoji: '🍁', tip: '벼(禾)가 불(火)처럼 노랗고 빨갛게 익어가는 가을이에요.', words: '추석(秋夕), 추분(秋分)' },
+            { char: '冬', full: '겨울 동', grade: '7급', category: '계절·방향', emoji: '⛄', tip: '실의 끝매듭 아래 얼음(冫)이 얼어붙은 추운 겨울이에요.', words: '동면(冬眠), 동계(冬季)' },
+            { char: '年', full: '해 년', grade: '7급', category: '계절·방향', emoji: '📅', tip: '곡식을 수확해 일 년을 마무리하는 모습에서 왔어요.', words: '학년(學年), 신년(新年)' },
+            { char: '時', full: '때 시', grade: '7급', category: '계절·방향', emoji: '⏰', tip: '해(日)가 움직이는 것을 보며 시간을 재는 모습이에요.', words: '시간(時間), 시계(時計)' },
+            { char: '東', full: '동녘 동', grade: '7급', category: '계절·방향', emoji: '🌅', tip: '나무(木) 사이로 아침 해(日)가 떠오르는 동쪽이에요.', words: '동서남북(東西南北), 동해(東海)' },
+            { char: '西', full: '서녘 서', grade: '7급', category: '계절·방향', emoji: '🌇', tip: '해가 질 때 새가 둥지로 돌아오는 서쪽을 뜻해요.', words: '서해(西海), 동서(東西)' },
+            { char: '南', full: '남녘 남', grade: '7급', category: '계절·방향', emoji: '🧭', tip: '따뜻하고 초목이 무성한 남쪽을 나타내는 글자예요.', words: '남극(南極), 남산(南山)' },
+            { char: '北', full: '북녘 북', grade: '7급', category: '계절·방향', emoji: '❄️', tip: '두 사람이 추운 바람을 피해 등을 맞대고 선 북쪽이에요.', words: '북극(北極), 이북(以北)' },
+            { char: '上', full: '위 상', grade: '7급', category: '계절·방향', emoji: '⬆️', tip: '기준선 위에 무언가가 올라가 있는 모양이에요.', words: '상하(上下), 이상(以上)' },
+            { char: '下', full: '아래 하', grade: '7급', category: '계절·방향', emoji: '⬇️', tip: '기준선 아래에 무언가가 내려가 있는 모양이에요.', words: '지하(地下), 이하(以下)' },
+            { char: '中', full: '가운데 중', grade: '7급', category: '계절·방향', emoji: '🎯', tip: '네모난 과녁의 한가운데를 화살이 관통한 모양이에요.', words: '중심(中心), 중간(中間)' },
+            { char: '左', full: '왼 좌', grade: '7급', category: '계절·방향', emoji: '⬅️', tip: '왼손에 도구(工)를 들고 도와주는 모습에서 나왔어요.', words: '좌우(左右), 좌석(座席)' },
+            { char: '右', full: '오른 우', grade: '7급', category: '계절·방향', emoji: '➡️', tip: '오른손으로 입(口)에 음식을 떠먹는 모습이에요.', words: '우측(右側), 좌우(左右)' },
+
+            // ---------- [7급] 자연·색깔 ----------
+            { char: '天', full: '하늘 천', grade: '7급', category: '자연', emoji: '☁️', tip: '큰 사람(大)의 머리 위(一)에 펼쳐진 드넓은 하늘이에요.', words: '천지(天地), 천재(天才)' },
+            { char: '地', full: '땅 지', grade: '7급', category: '자연', emoji: '🌍', tip: '흙(土)이 넓게 펼쳐져 있는 땅을 뜻해요.', words: '지구(地球), 지도(地圖)' },
+            { char: '花', full: '꽃 화', grade: '7급', category: '자연', emoji: '🌷', tip: '풀(艹)에서 예쁘게 변화(化)해 피어나는 꽃이에요.', words: '화분(花盆), 무궁화(無窮花)' },
+            { char: '草', full: '풀 초', grade: '7급', category: '자연', emoji: '🍀', tip: '이른 아침(早)에 이슬을 머금은 풀(艹)이에요.', words: '초원(草原), 잡초(雜草)' },
+            { char: '林', full: '수풀 림', grade: '7급', category: '자연', emoji: '🌲', tip: '나무(木) 두 그루가 나란히 모여 숲을 이룬 모습이에요.', words: '산림(山林), 삼림(森林)' },
+            { char: '白', full: '흰 백', grade: '7급', category: '자연', emoji: '🤍', tip: '해가 뜰 때 밝고 하얗게 빛나는 빛을 본떴어요.', words: '백두산(白頭山), 백설(白雪)' },
+            { char: '靑', full: '푸를 청', grade: '7급', category: '자연', emoji: '💙', tip: '새싹(生)이 맑은 우물가에서 푸르게 자라는 빛깔이에요.', words: '청룡(靑龍), 청춘(靑春)' },
+
+            // ---------- [7급] 몸·생활 ----------
+            { char: '口', full: '입 구', grade: '7급', category: '몸·생활', emoji: '👄', tip: '음식을 먹고 말을 하는 네모난 입 모양이에요.', words: '입구(入口), 식구(食口)' },
+            { char: '目', full: '눈 목', grade: '7급', category: '몸·생활', emoji: '👀', tip: '눈동자가 들어 있는 사람의 눈을 세워 놓은 모양이에요.', words: '목표(目標), 주목(注目)' },
+            { char: '耳', full: '귀 이', grade: '7급', category: '몸·생활', emoji: '👂', tip: '소리를 듣는 사람의 귓바퀴 모양을 그대로 본떴어요.', words: '이목(耳目), 이비인후과' },
+            { char: '手', full: '손 수', grade: '7급', category: '몸·생활', emoji: '✋', tip: '다섯 손가락을 활짝 편 손바닥 모양이에요.', words: '박수(拍手), 선수(選手)' },
+            { char: '足', full: '발 족', grade: '7급', category: '몸·생활', emoji: '🦶', tip: '무릎 아래로 뻗어 있는 다리와 발의 모양이에요.', words: '축구(足球), 만족(滿足)' },
+            { char: '心', full: '마음 심', grade: '7급', category: '몸·생활', emoji: '❤️', tip: '가슴속에서 두근두근 뛰는 심장의 모양을 본떴어요.', words: '마음(心), 중심(中心), 안심(安心)' },
+            { char: '力', full: '힘 력', grade: '7급', category: '몸·생활', emoji: '💪', tip: '팔 근육에 힘을 꽉 주거나 쟁기로 밭을 가는 힘이에요.', words: '노력(努力), 체력(體力)' },
+            { char: '王', full: '임금 왕', grade: '7급', category: '몸·생활', emoji: '👑', tip: '하늘, 사람, 땅(세 가로줄)을 하나로 잇는(세로줄) 임금님이에요.', words: '왕자(王子), 여왕(女王)' },
+            { char: '立', full: '설 립', grade: '7급', category: '몸·생활', emoji: '🧍', tip: '사람이 땅(一) 위에 두 발로 똑바로 서 있는 모양이에요.', words: '기립(起立), 독립(獨立)' },
+            { char: '入', full: '들 입', grade: '7급', category: '몸·생활', emoji: '🚪', tip: '지붕이나 문 안쪽으로 쏙 들어가는 화살표 모양이에요.', words: '입구(入口), 입학(入學)' },
+            { char: '出', full: '날 출', grade: '7급', category: '몸·생활', emoji: '🚀', tip: '새싹이나 발이 밖으로 쑥 나오는 모양이에요.', words: '출구(出口), 출발(出發)' },
+            { char: '明', full: '밝을 명', grade: '7급', category: '몸·생활', emoji: '✨', tip: '해(日)와 달(月)이 함께 빛나니 아주 밝아요!', words: '명랑(明朗), 설명(說明)' }
+        ];
+
+        // 단어 & 합체 퀴즈 데이터
+        const WORD_QUIZ_DATA = [
+            {
+                type: '합체 놀이',
+                question: '해(日)와 달(月)이 합쳐져서 아주 밝다는 뜻의 한자는?',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-purple-50 px-6 py-4 rounded-2xl border-2 border-dashed border-purple-200"><span>日</span><span class="text-purple-400">+</span><span>月</span><span class="text-purple-400">=</span><span class="text-purple-600 bg-white px-3 rounded-xl shadow-sm">?</span></div>',
+                options: [
+                    { text: '明 (밝을 명)', correct: true },
+                    { text: '林 (수풀 림)', correct: false },
+                    { text: '休 (쉴 휴)', correct: false },
+                    { text: '山 (뫼 산)', correct: false }
+                ],
+                explain: '해(日)와 달(月)이 모이니 아주 밝아요! 그래서 "밝을 명(明)"이 됩니다.'
+            },
+            {
+                type: '합체 놀이',
+                question: '나무(木)와 나무(木)가 모여 숲을 이루는 한자는?',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-purple-50 px-6 py-4 rounded-2xl border-2 border-dashed border-purple-200"><span>木</span><span class="text-purple-400">+</span><span>木</span><span class="text-purple-400">=</span><span class="text-purple-600 bg-white px-3 rounded-xl shadow-sm">?</span></div>',
+                options: [
+                    { text: '林 (수풀 림)', correct: true },
+                    { text: '川 (내 천)', correct: false },
+                    { text: '明 (밝을 명)', correct: false },
+                    { text: '土 (흙 토)', correct: false }
+                ],
+                explain: '나무(木) 두 그루가 나란히 서 있으면 숲! "수풀 림(林)"이에요.'
+            },
+            {
+                type: '합체 놀이',
+                question: '사람(人)이 나무(木)에 기대어 쉬고 있는 모습의 한자는?',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-purple-50 px-6 py-4 rounded-2xl border-2 border-dashed border-purple-200"><span>人</span><span class="text-purple-400">+</span><span>木</span><span class="text-purple-400">=</span><span class="text-purple-600 bg-white px-3 rounded-xl shadow-sm">?</span></div>',
+                options: [
+                    { text: '休 (쉴 휴)', correct: true },
+                    { text: '大 (큰 대)', correct: false },
+                    { text: '先 (먼저 선)', correct: false },
+                    { text: '校 (학교 교)', correct: false }
+                ],
+                explain: '사람(亻)이 나무(木) 그늘에 기대어 쉬고 있어요! "쉴 휴(休)"랍니다.'
+            },
+            {
+                type: '단어 빈칸',
+                question: '우리들이 학교에서 공부하는 방, "교실"을 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>校</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(교실)</span></div>',
+                options: [
+                    { text: '室 (집 실)', correct: true },
+                    { text: '門 (문 문)', correct: false },
+                    { text: '生 (날 생)', correct: false },
+                    { text: '國 (나라 국)', correct: false }
+                ],
+                explain: '학교 교(校) + 집 실(室) = 교실(教室)이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '뜨거운 불을 뿜어내는 산, "화산"을 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-indigo-400">+</span><span>山</span><span class="text-lg font-sans text-slate-500 ml-1">(화산)</span></div>',
+                options: [
+                    { text: '火 (불 화)', correct: true },
+                    { text: '水 (물 수)', correct: false },
+                    { text: '土 (흙 토)', correct: false },
+                    { text: '金 (쇠 금)', correct: false }
+                ],
+                explain: '불 화(火) + 뫼 산(山) = 화산(火山)이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '내가 세상에 태어난 날, "생일"을 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>生</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(생일)</span></div>',
+                options: [
+                    { text: '日 (날 일)', correct: true },
+                    { text: '月 (달 월)', correct: false },
+                    { text: '一 (한 일)', correct: false },
+                    { text: '人 (사람 인)', correct: false }
+                ],
+                explain: '날 생(生) + 날 일(日) = 태어난 날, 생일(生日)이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '집이나 학교로 들어가는 커다란 문, "대문"을 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-indigo-400">+</span><span>門</span><span class="text-lg font-sans text-slate-500 ml-1">(대문)</span></div>',
+                options: [
+                    { text: '大 (큰 대)', correct: true },
+                    { text: '小 (작을 소)', correct: false },
+                    { text: '木 (나무 목)', correct: false },
+                    { text: '先 (먼저 선)', correct: false }
+                ],
+                explain: '큰 대(大) + 문 문(門) = 대문(大門)이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '아버지와 어머니를 함께 부르는 말, "부모"를 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>父</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(부모)</span></div>',
+                options: [
+                    { text: '母 (어머니 모)', correct: true },
+                    { text: '女 (계집 녀)', correct: false },
+                    { text: '兄 (형 형)', correct: false },
+                    { text: '子 (아들 자)', correct: false }
+                ],
+                explain: '아버지 부(父) + 어머니 모(母) = 부모(父母)님이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '[7급] 봄·여름·가을·겨울 사계절, "춘하추동"에서 가을은?',
+                visual: '<div class="flex items-center gap-2 text-2xl sm:text-3xl font-hanja font-black bg-indigo-50 px-5 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>春</span><span>夏</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span>冬</span></div>',
+                options: [
+                    { text: '秋 (가을 추)', correct: true },
+                    { text: '東 (동녘 동)', correct: false },
+                    { text: '花 (꽃 화)', correct: false },
+                    { text: '時 (때 시)', correct: false }
+                ],
+                explain: '봄 춘(春), 여름 하(夏), 가을 추(秋), 겨울 동(冬)으로 춘하추동(春夏秋冬)이에요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '[7급] 하늘과 땅을 함께 부르는 말, "천지"를 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>天</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(천지)</span></div>',
+                options: [
+                    { text: '地 (땅 지)', correct: true },
+                    { text: '山 (뫼 산)', correct: false },
+                    { text: '上 (위 상)', correct: false },
+                    { text: '白 (흰 백)', correct: false }
+                ],
+                explain: '하늘 천(天) + 땅 지(地) = 천지(天地)예요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '[7급] 들어가는 문, "입구"를 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>入</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(입구)</span></div>',
+                options: [
+                    { text: '口 (입 구)', correct: true },
+                    { text: '目 (눈 목)', correct: false },
+                    { text: '手 (손 수)', correct: false },
+                    { text: '出 (날 출)', correct: false }
+                ],
+                explain: '들 입(入) + 입 구(口) = 들어가는 입구(入口)예요!'
+            },
+            {
+                type: '단어 빈칸',
+                question: '[7급] 한가운데의 마음, "중심"을 완성해 보세요!',
+                visual: '<div class="flex items-center gap-3 text-3xl sm:text-4xl font-hanja font-black bg-indigo-50 px-6 py-4 rounded-2xl border-2 border-dashed border-indigo-200"><span>中</span><span class="text-indigo-400">+</span><span class="text-indigo-600 bg-white px-3 rounded-xl shadow-sm">?</span><span class="text-lg font-sans text-slate-500 ml-1">(중심)</span></div>',
+                options: [
+                    { text: '心 (마음 심)', correct: true },
+                    { text: '力 (힘 력)', correct: false },
+                    { text: '王 (임금 왕)', correct: false },
+                    { text: '立 (설 립)', correct: false }
+                ],
+                explain: '가운데 중(中) + 마음 심(心) = 중심(中心)이에요!'
+            }
+        ];
+
+        const GRADES = ['전체', '8급', '7급'];
+        const CATEGORIES = ['전체', '숫자', '자연', '가족', '학교', '계절·방향', '몸·생활'];
+        const CAT_ICONS = { '전체': '🌈', '숫자': '🔢', '자연': '🌿', '가족': '👨‍👩‍👧', '학교': '🏫', '계절·방향': '🧭', '몸·생활': '✋' };
+
+        // ==========================================
+        // 2. 앱 전역 상태 및 로컬 스토리지
+        // ==========================================
+        let currentPage = 'home';
+        let soundEnabled = true;
+        let synth = null;
+
+        let masteredSet = new Set();
+        let bestScore = 0;
+        let quizCount = 0;
+
+        let dailyHanja = HANJA_DATA[17]; // 기본: 山
+
+        let dictGrade = '전체';
+        let dictCategory = '전체';
+        let modalHanja = null;
+
+        let writeGrade = '전체';
+        let writeIndex = 0;
+        let isDrawing = false;
+        let penColor = '#1e293b';
+        let canvas, ctx;
+
+        let cardGrade = '전체';
+        let cardCategory = '전체';
+        let fcDeck = [];
+        let fcIndex = 0;
+        let isFlipped = false;
+
+        let quizSubMode = 'hanja';
+        let quizGrade = '전체';
+        let quizCategory = '전체';
+        let quizQuestions = [];
+        let quizIndex = 0;
+        let quizScore = 0;
+        let quizCorrect = 0;
+        let quizCombo = 0;
+        let quizAnswered = false;
+        let quizWrongItems = [];
+
+        function loadProgress() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('hanja_master_v1') || '{}');
+                if (Array.isArray(saved.mastered)) masteredSet = new Set(saved.mastered);
+                if (typeof saved.bestScore === 'number') bestScore = saved.bestScore;
+                if (typeof saved.quizCount === 'number') quizCount = saved.quizCount;
+            } catch (e) {}
+            updateHomeStats();
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('hanja_master_v1', JSON.stringify({
+                    mastered: Array.from(masteredSet),
+                    bestScore,
+                    quizCount
+                }));
+            } catch (e) {}
+            updateHomeStats();
+        }
+
+        function toggleMastered(char) {
+            if (masteredSet.has(char)) {
+                masteredSet.delete(char);
+                showToast(`'${char}' 외우기 체크를 해제했어요.`);
+            } else {
+                masteredSet.add(char);
+                playSound('correct');
+                showToast(`'${char}' 한자를 외웠어요! ⭐`);
+            }
+            saveProgress();
+        }
+
+        // ==========================================
+        // 3. 효과음 & UI 유틸리티
+        // ==========================================
+        function initAudio() {
+            try {
+                if (!synth && typeof Tone !== 'undefined') {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.14, sustain: 0.1, release: 0.35 }
+                    }).toDestination();
+                    synth.volume.value = -9;
+                }
+            } catch (e) {}
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'click') synth.triggerAttackRelease('E5', '32n', now);
+                else if (type === 'correct') {
+                    synth.triggerAttackRelease(['C5', 'E5'], '16n', now);
+                    synth.triggerAttackRelease(['G5', 'C6'], '8n', now + 0.1);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease('C4', '16n', now);
+                    synth.triggerAttackRelease('B3', '8n', now + 0.12);
+                } else if (type === 'finish') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.1);
+                    synth.triggerAttackRelease('G5', '16n', now + 0.2);
+                    synth.triggerAttackRelease(['C6', 'E6'], '4n', now + 0.3);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundLabel').textContent = soundEnabled ? '소리 켜짐' : '소리 꺼짐';
+            if (soundEnabled) playSound('click');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+        }
+
+        function spawnConfetti() {
+            const colors = ['#6366f1', '#f59e0b', '#10b981', '#ec4899', '#3b82f6'];
+            for (let i = 0; i < 24; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece';
+                el.style.left = (15 + Math.random() * 70) + 'vw';
+                el.style.top = (15 + Math.random() * 25) + 'vh';
+                el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                el.style.animationDuration = (0.9 + Math.random() * 0.7) + 's';
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 1700);
+            }
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // ==========================================
+        // 4. 페이지 네비게이션
+        // ==========================================
+        function navigate(page) {
+            currentPage = page;
+            playSound('click');
+
+            document.querySelectorAll('.page-section').forEach(sec => {
+                sec.classList.add('hidden');
+                sec.classList.remove('flex');
+            });
+
+            const target = document.getElementById(`page-${page}`);
+            if (!target) return;
+            target.classList.remove('hidden');
+            if (page === 'home' || page === 'dict' || page === 'card' || page === 'quiz') target.classList.add('flex');
+
+            ['home', 'dict', 'write', 'card', 'quiz'].forEach(p => {
+                const dBtn = document.getElementById(`nav-${p}`);
+                const mBtn = document.getElementById(`mnav-${p}`);
+                if (p === page) {
+                    if (dBtn) dBtn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition';
+                    if (mBtn) mBtn.className = 'mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight bg-indigo-50 text-indigo-600 transition';
+                } else {
+                    if (dBtn) dBtn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-600 transition';
+                    if (mBtn) mBtn.className = 'mnav-btn py-1 rounded-lg text-[11px] font-bold flex flex-col items-center leading-tight text-slate-500 transition';
+                }
+            });
+
+            window.scrollTo(0, 0);
+
+            if (page === 'home') updateHomeStats();
+            else if (page === 'dict') renderDict();
+            else if (page === 'write') {
+                setTimeout(resizeCanvas, 40);
+                updateWriteUI();
+            } else if (page === 'card') initFlashcards();
+            else if (page === 'quiz') initQuizPage();
+        }
+
+        // ==========================================
+        // 5. 홈 화면 로직
+        // ==========================================
+        function updateHomeStats() {
+            const count = masteredSet.size;
+            document.getElementById('stat-mastered').textContent = count;
+            document.getElementById('stat-total').textContent = HANJA_DATA.length;
+            document.getElementById('stat-mastered-bar').style.width = `${Math.round((count / HANJA_DATA.length) * 100)}%`;
+            document.getElementById('stat-best-score').textContent = bestScore;
+            document.getElementById('stat-quiz-count').textContent = quizCount;
+        }
+
+        function pickRandomDailyHanja() {
+            const idx = Math.floor(Math.random() * HANJA_DATA.length);
+            dailyHanja = HANJA_DATA[idx];
+            document.getElementById('daily-char').textContent = dailyHanja.char;
+            document.getElementById('daily-full').textContent = dailyHanja.full;
+            document.getElementById('daily-tip').textContent = dailyHanja.tip;
+            playSound('click');
+        }
+
+        function practiceDailyHanja() {
+            writeGrade = '전체';
+            const idx = HANJA_DATA.findIndex(h => h.char === dailyHanja.char);
+            if (idx >= 0) writeIndex = idx;
+            navigate('write');
+        }
+
+        function openDailyDetail() {
+            openDetailModal(dailyHanja);
+        }
+
+        // ==========================================
+        // 6. 한자 도감 & 상세 모달 로직
+        // ==========================================
+        function renderGradeChips(containerId, currentGrade, onSelect, compact = false) {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            el.innerHTML = '';
+            GRADES.forEach(g => {
+                const btn = document.createElement('button');
+                const active = g === currentGrade;
+                const sizeCls = compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px] sm:text-xs';
+                const colorCls = active
+                    ? (g === '7급' ? 'bg-purple-600 text-white shadow-sm' : g === '8급' ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-800 text-white shadow-sm')
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+                btn.className = `${sizeCls} rounded-full font-bold transition ${colorCls}`;
+                btn.textContent = g === '전체' ? '📚 전체' : g === '8급' ? '🐣 8급' : '🚀 7급';
+                btn.onclick = () => onSelect(g);
+                el.appendChild(btn);
+            });
+        }
+
+        function renderCategoryChips(containerId, currentCat, onSelect) {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            el.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const btn = document.createElement('button');
+                const active = cat === currentCat;
+                btn.className = `px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition ${
+                    active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-indigo-50 border border-slate-200'
+                }`;
+                btn.textContent = `${CAT_ICONS[cat]} ${cat}`;
+                btn.onclick = () => onSelect(cat);
+                el.appendChild(btn);
+            });
+        }
+
+        function renderDict() {
+            renderGradeChips('dict-grades', dictGrade, (g) => {
+                dictGrade = g;
+                playSound('click');
+                renderDict();
+            });
+
+            renderCategoryChips('dict-categories', dictCategory, (cat) => {
+                dictCategory = cat;
+                playSound('click');
+                renderDict();
+            });
+
+            const keyword = (document.getElementById('dict-search').value || '').trim().toLowerCase();
+            const list = HANJA_DATA.filter(h => {
+                const matchGrade = dictGrade === '전체' || h.grade === dictGrade;
+                const matchCat = dictCategory === '전체' || h.category === dictCategory;
+                const matchKey = !keyword || h.char.includes(keyword) || h.full.includes(keyword) || h.words.toLowerCase().includes(keyword) || h.tip.includes(keyword) || h.grade.includes(keyword);
+                return matchGrade && matchCat && matchKey;
+            });
+
+            const grid = document.getElementById('dict-grid');
+            grid.innerHTML = '';
+
+            if (!list.length) {
+                grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 font-bold">검색 결과가 없어요 😅</div>';
+                return;
+            }
+
+            list.forEach(item => {
+                const isDone = masteredSet.has(item.char);
+                const gradeBadgeCls = item.grade === '7급' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-800';
+                const card = document.createElement('button');
+                card.className = `relative bg-white rounded-2xl p-2.5 shadow-sm hover:shadow border-2 transition flex flex-col items-center text-center group ${
+                    isDone ? 'border-emerald-300 bg-emerald-50/30' : 'border-transparent hover:border-indigo-200'
+                }`;
+                card.innerHTML = `
+                    <span class="absolute top-1.5 right-2 text-xs">${isDone ? '⭐' : ''}</span>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full ${gradeBadgeCls}">${item.grade}</span>
+                    </div>
+                    <div class="font-hanja text-3xl sm:text-4xl font-black text-slate-800 my-1 group-hover:scale-110 transition">${item.char}</div>
+                    <div class="font-title text-sm sm:text-base text-indigo-700 leading-tight">${item.full}</div>
+                `;
+                card.onclick = () => openDetailModal(item);
+                grid.appendChild(card);
+            });
+        }
+
+        function openDetailModal(item) {
+            modalHanja = item;
+            playSound('click');
+            document.getElementById('modal-cat').textContent = `${item.grade} · ${item.category}`;
+            document.getElementById('modal-char').textContent = item.char;
+            document.getElementById('modal-emoji').textContent = item.emoji;
+            document.getElementById('modal-full').textContent = item.full;
+            document.getElementById('modal-tip').textContent = item.tip;
+            document.getElementById('modal-words').textContent = item.words;
+            updateModalMasterBtn();
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function updateModalMasterBtn() {
+            if (!modalHanja) return;
+            const btn = document.getElementById('modal-master-btn');
+            if (masteredSet.has(modalHanja.char)) {
+                btn.textContent = '✅ 외웠어요!';
+                btn.className = 'btn-3d flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-title text-base';
+            } else {
+                btn.textContent = '⭐ 외웠어요';
+                btn.className = 'btn-3d flex-1 py-3 rounded-2xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-title text-base';
+            }
+        }
+
+        function toggleModalMastered() {
+            if (!modalHanja) return;
+            toggleMastered(modalHanja.char);
+            updateModalMasterBtn();
+            if (currentPage === 'dict') renderDict();
+        }
+
+        function goWriteFromModal() {
+            if (!modalHanja) return;
+            writeGrade = '전체';
+            const idx = HANJA_DATA.findIndex(h => h.char === modalHanja.char);
+            if (idx >= 0) writeIndex = idx;
+            closeDetailModal();
+            navigate('write');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 7. 따라 쓰기 연습 (반응형 캔버스)
+        // ==========================================
+        function setupCanvas() {
+            canvas = document.getElementById('writingCanvas');
+            if (!canvas) return;
+            ctx = canvas.getContext('2d');
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const startDraw = (e) => {
+                e.preventDefault();
+                isDrawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            };
+
+            const draw = (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.strokeStyle = penColor;
+                ctx.lineWidth = Math.max(8, canvas.clientWidth * 0.032);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            };
+
+            const endDraw = () => {
+                isDrawing = false;
+                if (ctx) ctx.closePath();
+            };
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', endDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', endDraw);
+            window.addEventListener('touchcancel', endDraw);
+        }
+
+        function resizeCanvas() {
+            if (!canvas || !ctx) return;
+            const container = document.getElementById('canvasContainer');
+            if (!container) return;
+            const rect = container.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function clearCanvas() {
+            if (!canvas || !ctx) return;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            playSound('click');
+        }
+
+        function setPenColor(color) {
+            penColor = color;
+            playSound('click');
+            document.querySelectorAll('.pen-color-btn').forEach(btn => {
+                if (btn.dataset.color === color) {
+                    btn.classList.add('ring-2', 'ring-indigo-500');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-indigo-500');
+                }
+            });
+        }
+
+        function redrawWritingGuide() {
+            const checked = document.getElementById('guideToggle').checked;
+            const wm = document.getElementById('watermarkChar');
+            if (wm) wm.classList.toggle('opacity-0', !checked);
+        }
+
+        function getWriteList() {
+            return writeGrade === '전체' ? HANJA_DATA : HANJA_DATA.filter(h => h.grade === writeGrade);
+        }
+
+        function updateWriteUI() {
+            const list = getWriteList();
+            if (writeIndex >= list.length) writeIndex = 0;
+            const item = list[writeIndex];
+
+            renderGradeChips('write-grades', writeGrade, (g) => {
+                writeGrade = g;
+                writeIndex = 0;
+                clearCanvas();
+                updateWriteUI();
+            }, true);
+
+            document.getElementById('write-badge').textContent = `${item.grade} · ${item.category}`;
+            document.getElementById('write-counter').textContent = `${writeIndex + 1} / ${list.length}`;
+            document.getElementById('write-preview-char').textContent = item.char;
+            document.getElementById('write-full').textContent = item.full;
+            document.getElementById('write-words').textContent = item.words;
+            document.getElementById('write-tip').textContent = item.tip;
+            document.getElementById('watermarkChar').textContent = item.char;
+
+            const mBtn = document.getElementById('write-master-btn');
+            if (masteredSet.has(item.char)) {
+                mBtn.textContent = '✅ 외웠어요';
+                mBtn.className = 'btn-3d flex-1 py-2 rounded-xl bg-emerald-500 text-white font-title text-sm';
+            } else {
+                mBtn.textContent = '⭐ 외웠어요';
+                mBtn.className = 'btn-3d flex-1 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-title text-sm';
+            }
+
+            const quick = document.getElementById('write-quick-list');
+            quick.innerHTML = '';
+            list.forEach((h, idx) => {
+                const b = document.createElement('button');
+                b.className = `w-8 h-8 rounded-lg font-hanja font-bold text-base transition ${
+                    idx === writeIndex
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : masteredSet.has(h.char)
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-slate-100 text-slate-700 hover:bg-indigo-50'
+                }`;
+                b.textContent = h.char;
+                b.onclick = () => {
+                    writeIndex = idx;
+                    clearCanvas();
+                    updateWriteUI();
+                };
+                quick.appendChild(b);
+            });
+        }
+
+        function nextWriteHanja() {
+            const list = getWriteList();
+            writeIndex = (writeIndex + 1) % list.length;
+            clearCanvas();
+            updateWriteUI();
+        }
+
+        function prevWriteHanja() {
+            const list = getWriteList();
+            writeIndex = (writeIndex - 1 + list.length) % list.length;
+            clearCanvas();
+            updateWriteUI();
+        }
+
+        // ==========================================
+        // 8. 3D 플래시카드 로직
+        // ==========================================
+        function initFlashcards() {
+            renderGradeChips('card-grades', cardGrade, (g) => {
+                cardGrade = g;
+                playSound('click');
+                initFlashcards();
+            });
+            renderCategoryChips('card-categories', cardCategory, (cat) => {
+                cardCategory = cat;
+                playSound('click');
+                initFlashcards();
+            });
+            fcDeck = HANJA_DATA.filter(h => {
+                const matchGrade = cardGrade === '전체' || h.grade === cardGrade;
+                const matchCat = cardCategory === '전체' || h.category === cardCategory;
+                return matchGrade && matchCat;
+            });
+            if (!fcDeck.length) {
+                fcDeck = cardGrade === '전체' ? [...HANJA_DATA] : HANJA_DATA.filter(h => h.grade === cardGrade);
+                cardCategory = '전체';
+                renderCategoryChips('card-categories', cardCategory, (cat) => {
+                    cardCategory = cat;
+                    playSound('click');
+                    initFlashcards();
+                });
+            }
+            fcIndex = 0;
+            isFlipped = false;
+            renderFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            fcDeck = shuffleArray(fcDeck);
+            fcIndex = 0;
+            isFlipped = false;
+            playSound('click');
+            renderFlashcard();
+        }
+
+        function renderFlashcard() {
+            if (!fcDeck.length) return;
+            const item = fcDeck[fcIndex];
+            document.getElementById('flashcardInner').classList.toggle('rotate-y-180', isFlipped);
+            document.getElementById('fc-counter').textContent = `${fcIndex + 1} / ${fcDeck.length}`;
+            document.getElementById('fc-category-badge').textContent = `${item.grade} · ${item.category}`;
+            document.getElementById('fc-char').textContent = item.char;
+            document.getElementById('fc-back-char').textContent = item.char;
+            document.getElementById('fc-emoji').textContent = item.emoji;
+            document.getElementById('fc-full').textContent = item.full;
+            document.getElementById('fc-tip').textContent = item.tip;
+            document.getElementById('fc-words').textContent = item.words;
+
+            const done = masteredSet.has(item.char);
+            const badge = document.getElementById('fc-master-badge');
+            badge.textContent = done ? '⭐ 외웠어요' : '학습 중';
+            badge.className = done
+                ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700'
+                : 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-400';
+
+            const btn = document.getElementById('fc-master-btn');
+            btn.textContent = done ? '✅ 외웠어요' : '⭐ 외웠어요';
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            playSound('click');
+            document.getElementById('flashcardInner').classList.toggle('rotate-y-180', isFlipped);
+        }
+
+        function nextCard() {
+            isFlipped = false;
+            fcIndex = (fcIndex + 1) % fcDeck.length;
+            playSound('click');
+            renderFlashcard();
+        }
+
+        function prevCard() {
+            isFlipped = false;
+            fcIndex = (fcIndex - 1 + fcDeck.length) % fcDeck.length;
+            playSound('click');
+            renderFlashcard();
+        }
+
+        function toggleCurrentCardMastered() {
+            if (!fcDeck.length) return;
+            toggleMastered(fcDeck[fcIndex].char);
+            renderFlashcard();
+        }
+
+        // ==========================================
+        // 9. 한자 퀴즈 로직 (훈·음 + 단어·합체)
+        // ==========================================
+        function initQuizPage() {
+            switchQuizSubMode(quizSubMode);
+        }
+
+        function switchQuizSubMode(mode) {
+            quizSubMode = mode;
+            const hBtn = document.getElementById('qtab-hanja');
+            const wBtn = document.getElementById('qtab-word');
+            if (mode === 'hanja') {
+                hBtn.className = 'py-1.5 rounded-lg font-title text-sm sm:text-base bg-indigo-600 text-white shadow-sm transition';
+                wBtn.className = 'py-1.5 rounded-lg font-title text-sm sm:text-base text-slate-500 hover:bg-slate-100 transition';
+                document.getElementById('quiz-grades').classList.remove('hidden');
+                document.getElementById('quiz-categories').classList.remove('hidden');
+                renderGradeChips('quiz-grades', quizGrade, (g) => {
+                    quizGrade = g;
+                    playSound('click');
+                    startQuiz();
+                });
+                renderCategoryChips('quiz-categories', quizCategory, (cat) => {
+                    quizCategory = cat;
+                    playSound('click');
+                    startQuiz();
+                });
+            } else {
+                wBtn.className = 'py-1.5 rounded-lg font-title text-sm sm:text-base bg-purple-600 text-white shadow-sm transition';
+                hBtn.className = 'py-1.5 rounded-lg font-title text-sm sm:text-base text-slate-500 hover:bg-slate-100 transition';
+                document.getElementById('quiz-grades').classList.add('hidden');
+                document.getElementById('quiz-categories').classList.add('hidden');
+            }
+            startQuiz();
+        }
+
+        function startQuiz(customPool = null) {
+            quizIndex = 0;
+            quizScore = 0;
+            quizCorrect = 0;
+            quizCombo = 0;
+            quizWrongItems = [];
+
+            if (quizSubMode === 'hanja') {
+                let pool = customPool || HANJA_DATA.filter(h => {
+                    const matchGrade = quizGrade === '전체' || h.grade === quizGrade;
+                    const matchCat = quizCategory === '전체' || h.category === quizCategory;
+                    return matchGrade && matchCat;
+                });
+                if (!pool.length) {
+                    pool = quizGrade === '전체' ? HANJA_DATA : HANJA_DATA.filter(h => h.grade === quizGrade);
+                    quizCategory = '전체';
+                    renderCategoryChips('quiz-categories', quizCategory, (cat) => {
+                        quizCategory = cat;
+                        playSound('click');
+                        startQuiz();
+                    });
+                }
+                quizQuestions = shuffleArray(pool).slice(0, Math.min(10, pool.length));
+            } else {
+                quizQuestions = shuffleArray(WORD_QUIZ_DATA);
+            }
+
+            document.getElementById('quiz-result-card').classList.add('hidden');
+            document.getElementById('quiz-result-card').classList.remove('flex');
+            document.getElementById('quiz-status-bar').classList.remove('hidden');
+            document.getElementById('quiz-play-card').classList.remove('hidden');
+
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            quizAnswered = false;
+            const total = quizQuestions.length;
+            const current = quizQuestions[quizIndex];
+
+            document.getElementById('quiz-progress-text').textContent = `문제 ${quizIndex + 1} / ${total}`;
+            document.getElementById('quiz-progress-bar').style.width = `${((quizIndex + 1) / total) * 100}%`;
+            document.getElementById('quiz-score').textContent = `점수: ${quizScore}점`;
+
+            const comboEl = document.getElementById('quiz-combo');
+            if (quizCombo >= 2) {
+                comboEl.textContent = `🔥 ${quizCombo}연속 정답!`;
+                comboEl.classList.remove('hidden');
+            } else {
+                comboEl.classList.add('hidden');
+            }
+
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            const optionsEl = document.getElementById('quiz-options');
+            optionsEl.innerHTML = '';
+
+            if (quizSubMode === 'hanja') {
+                document.getElementById('quiz-badge').textContent = `🎯 ${current.grade}`;
+                document.getElementById('quiz-question-title').textContent = '이 한자의 뜻과 음은 무엇일까요?';
+                document.getElementById('quiz-visual-box').innerHTML = `<div class="font-hanja text-6xl sm:text-7xl font-black text-slate-800 select-none">${current.char}</div>`;
+
+                document.getElementById('quiz-hint-wrap').classList.remove('hidden');
+                document.getElementById('quiz-hint-btn').classList.remove('hidden');
+                const hintTxt = document.getElementById('quiz-hint-text');
+                hintTxt.classList.add('hidden');
+                hintTxt.textContent = `💡 ${current.tip}`;
+
+                const distractors = shuffleArray(HANJA_DATA.filter(h => h.char !== current.char)).slice(0, 3);
+                const opts = shuffleArray([current, ...distractors]);
+
+                opts.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'q-opt btn-3d py-2.5 sm:py-3 px-2 rounded-xl bg-slate-50 hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-300 font-title text-base sm:text-xl text-slate-700 transition';
+                    btn.textContent = `${i + 1}. ${opt.full}`;
+                    btn.onclick = () => checkHanjaAnswer(opt, current, btn);
+                    optionsEl.appendChild(btn);
+                });
+            } else {
+                document.getElementById('quiz-badge').textContent = current.type === '합체 놀이' ? '🧩 합체 놀이' : '✏️ 단어 빈칸';
+                document.getElementById('quiz-question-title').textContent = current.question;
+                document.getElementById('quiz-visual-box').innerHTML = current.visual;
+                document.getElementById('quiz-hint-wrap').classList.add('hidden');
+
+                const opts = shuffleArray(current.options);
+                opts.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'q-opt btn-3d py-2.5 sm:py-3 px-2 rounded-xl bg-slate-50 hover:bg-purple-50 border-2 border-slate-200 hover:border-purple-300 font-bold text-sm sm:text-lg text-slate-800 transition';
+                    btn.textContent = opt.text;
+                    btn.onclick = () => checkWordAnswer(opt, current, btn);
+                    optionsEl.appendChild(btn);
+                });
+            }
+        }
+
+        function showQuizHint() {
+            document.getElementById('quiz-hint-btn').classList.add('hidden');
+            document.getElementById('quiz-hint-text').classList.remove('hidden');
+            playSound('click');
+        }
+
+        function checkHanjaAnswer(selected, correct, btnEl) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            const isRight = selected.char === correct.char;
+
+            document.querySelectorAll('.q-opt').forEach(b => {
+                b.disabled = true;
+                if (b.textContent.includes(correct.full)) {
+                    b.className = 'q-opt py-2.5 sm:py-3 px-2 rounded-xl bg-emerald-500 border-2 border-emerald-600 font-title text-base sm:text-xl text-white shadow-sm';
+                }
+            });
+
+            if (isRight) {
+                playSound('correct');
+                quizCorrect++;
+                quizCombo++;
+                quizScore = Math.min(100, quizScore + Math.round(100 / quizQuestions.length));
+                if (quizCombo % 3 === 0) spawnConfetti();
+                showQuizFeedback(true, quizCombo >= 3 ? `${quizCombo}연속 정답! 🎉` : '정답이에요! 👏', `<strong>${correct.char} (${correct.full})</strong> — ${correct.tip}`);
+            } else {
+                playSound('wrong');
+                quizCombo = 0;
+                quizWrongItems.push(correct);
+                btnEl.className = 'q-opt py-2.5 sm:py-3 px-2 rounded-xl bg-rose-500 border-2 border-rose-600 font-title text-base sm:text-xl text-white animate-shake';
+                showQuizFeedback(false, '아쉬워요! 다시 기억해 봐요 💪', `정답은 <strong>${correct.char} (${correct.full})</strong>입니다. ${correct.tip}`);
+            }
+            document.getElementById('quiz-score').textContent = `점수: ${quizScore}점`;
+        }
+
+        function checkWordAnswer(selected, current, btnEl) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            const correctOpt = current.options.find(o => o.correct);
+
+            document.querySelectorAll('.q-opt').forEach(b => {
+                b.disabled = true;
+                if (b.textContent === correctOpt.text) {
+                    b.className = 'q-opt py-2.5 sm:py-3 px-2 rounded-xl bg-emerald-500 border-2 border-emerald-600 font-bold text-sm sm:text-lg text-white shadow-sm';
+                }
+            });
+
+            if (selected.correct) {
+                playSound('correct');
+                quizCorrect++;
+                quizCombo++;
+                quizScore = Math.min(100, quizScore + Math.round(100 / quizQuestions.length));
+                showQuizFeedback(true, '정확해요! 한자 박사님! 🌟', current.explain);
+            } else {
+                playSound('wrong');
+                quizCombo = 0;
+                btnEl.className = 'q-opt py-2.5 sm:py-3 px-2 rounded-xl bg-rose-500 border-2 border-rose-600 font-bold text-sm sm:text-lg text-white animate-shake';
+                showQuizFeedback(false, '조금 아까워요! 💡', current.explain);
+            }
+            document.getElementById('quiz-score').textContent = `점수: ${quizScore}점`;
+        }
+
+        function showQuizFeedback(isRight, title, detailHtml) {
+            const box = document.getElementById('quiz-feedback');
+            box.className = `w-full mt-3 p-3 rounded-2xl text-left animate-pop border ${
+                isRight ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-rose-50 text-rose-900 border-rose-200'
+            }`;
+            document.getElementById('quiz-fb-title').textContent = title;
+            document.getElementById('quiz-fb-detail').innerHTML = detailHtml;
+        }
+
+        function nextQuizQuestion() {
+            quizIndex++;
+            if (quizIndex >= quizQuestions.length) finishQuiz();
+            else renderQuizQuestion();
+        }
+
+        function finishQuiz() {
+            playSound('finish');
+            const total = quizQuestions.length;
+            const finalScore = quizCorrect === total ? 100 : quizScore;
+            if (quizCorrect / total >= 0.7) spawnConfetti();
+
+            quizCount++;
+            if (finalScore > bestScore) bestScore = finalScore;
+            saveProgress();
+
+            document.getElementById('quiz-status-bar').classList.add('hidden');
+            document.getElementById('quiz-play-card').classList.add('hidden');
+            const resCard = document.getElementById('quiz-result-card');
+            resCard.classList.remove('hidden');
+            resCard.classList.add('flex');
+
+            const ratio = quizCorrect / total;
+            document.getElementById('res-emoji').textContent = ratio === 1 ? '👑' : ratio >= 0.7 ? '🏆' : '🌱';
+            document.getElementById('res-title').textContent = ratio === 1 ? '완벽해요! 한자 왕 등극!' : ratio >= 0.7 ? '참 잘했어요!' : '좋은 시작이에요!';
+            document.getElementById('res-sub').textContent = ratio === 1 ? '모든 문제를 하나도 틀리지 않았어요!' : '조금만 더 연습하면 100점도 문제없어요!';
+            document.getElementById('res-score').textContent = `${finalScore}점`;
+            document.getElementById('res-correct').textContent = `${quizCorrect} / ${total}`;
+
+            const wrongBox = document.getElementById('res-wrong-box');
+            const wrongList = document.getElementById('res-wrong-list');
+            const retryWrongBtn = document.getElementById('res-retry-wrong-btn');
+
+            if (quizWrongItems.length > 0) {
+                wrongBox.classList.remove('hidden');
+                retryWrongBtn.classList.remove('hidden');
+                wrongList.innerHTML = '';
+                quizWrongItems.forEach(item => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1.5 bg-white border border-rose-200 px-3 py-1 rounded-xl text-sm font-bold text-slate-700';
+                    chip.innerHTML = `<span class="font-hanja text-lg text-rose-600">${item.char}</span><span>${item.full}</span>`;
+                    wrongList.appendChild(chip);
+                });
+            } else {
+                wrongBox.classList.add('hidden');
+                retryWrongBtn.classList.add('hidden');
+            }
+        }
+
+        function restartQuiz() {
+            startQuiz();
+        }
+
+        function retryWrongQuiz() {
+            if (quizWrongItems.length > 0) {
+                startQuiz([...quizWrongItems]);
+            }
+        }
+
+        function copyQuizResult() {
+            const modeName = quizSubMode === 'hanja' ? '훈·음 퀴즈' : '단어·합체 퀴즈';
+            const scoreTxt = document.getElementById('res-score').textContent;
+            const correctTxt = document.getElementById('res-correct').textContent;
+            const text = `[초등 한자 마스터] ${modeName} 결과!\n🏆 점수: ${scoreTxt} (${correctTxt} 정답)\n⭐ 지금까지 외운 한자: ${masteredSet.size} / ${HANJA_DATA.length}자`;
+
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                playSound('correct');
+                showToast('결과가 복사되었어요! 가족에게 붙여넣어 자랑해 보세요 😊');
+            } catch (e) {
+                showToast('복사에 실패했어요. 다시 시도해 주세요.');
+            }
+        }
+
+        // ==========================================
+        // 10. 초기 실행 및 리사이즈 대응
+        // ==========================================
+        let appInitialized = false;
+        function initApp() {
+            if (appInitialized) return;
+            appInitialized = true;
+            try {
+                loadProgress();
+                setupCanvas();
+                window.addEventListener('resize', () => {
+                    if (currentPage === 'write') resizeCanvas();
+                });
+                navigate('home');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        window.onload = function() {
+            initApp();
+            if (currentPage === 'write') resizeCanvas();
+        };
+    </script>
+</body>
+</html>
